@@ -1,0 +1,26 @@
+{
+  "id": "0003",
+  "title": "Пары выходов",
+  "artist": "BTrack Lab",
+  "channels": [
+    "CH 1",
+    "CH 2",
+    "CH 3",
+    "CH 4",
+    "CH 5",
+    "CH 6",
+    "CH 7",
+    "CH 8"
+  ],
+  "routes": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128
+  ],
+  "repeat": false
+}

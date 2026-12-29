@@ -1,0 +1,14 @@
+{
+  "id": "0005",
+  "title": "Левый и правый",
+  "artist": "BTrack Lab",
+  "channels": [
+    "CH 1",
+    "CH 2"
+  ],
+  "routes": [
+    65,
+    130
+  ],
+  "repeat": false
+}

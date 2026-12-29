@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+build/
+*.hex
+*.elf
+*.wav
+*.WAV
+mix[01].bin
+*.log
+*-backups/
+*.kicad_prl
