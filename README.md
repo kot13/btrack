@@ -23,6 +23,7 @@ python3 tools/btrack.py build/SD/BTRACK list
 | Задача | Файлы |
 |---|---|
 | Добавить WAV, назначить выходы, создать плейлист | [Руководство](docs/player.md) · [Утилита](tools/btrack.py) · [Примеры](examples/BTRACK) |
+| Проверить Micro-USB на отдельной прошивке | [Базовый протокол BT17A.1/7](diagnostics/BTrack_17A1_USB/README.md) · [План интеграции с BTrack Studio](docs/studio-usb.md) |
 | Проверить кнопки, настроить микшер | [Панель BT15B](firmware/BTrack_15B/README.md) · [Отдельный тест BT15A](diagnostics/BTrack_15_Controls) |
 | Изменить прошивку | [Архитектура](docs/architecture.md) · [Сборка и тесты](docs/testing.md) |
 | Собрать устройство | [Монтаж и измерения](hardware/README.md) · [Платы](hardware/pcb/README.md) · [Корпус](hardware/enclosure/README.md) |
