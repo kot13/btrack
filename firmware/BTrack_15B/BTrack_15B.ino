@@ -40,13 +40,23 @@ bool freshPanel=true,mixPage=false,dirty13=true,refresh13=true;
 void drawBase();
 void drawUI();
 void transport(int action);
-void drawUI();
+void halt10();
+void apply13();
+static uint16_t screen[320][480];
 int page14=0,offset14=0,browse14=-1;
 bool paint14=true;
 int nextList14=-1,nextPos14=0;
 bool switching14=false;
 int tab15=1,row15=0,bus15=0;
 bool edit15=false;
+#ifdef BTRACK_USB
+static bool sdReady=false, codecReady=false, usbActive=false, discardUsb=false;
+static bool waitRelease=false;
+#include "UsbSession.h"
+#define PLAYER_VERSION "BT17C"
+#else
+#define PLAYER_VERSION "BT15B"
+#endif
 void player14(){
   edit15=false;
   page14=0;mixPage=false;refresh13=paint14=true;
@@ -60,6 +70,9 @@ void select14(int list,int pos){
   repeat10=t.loop;
   for(auto &c:clips13)c=0;
   freshPanel=refresh13=paint14=true;
+#ifdef BTRACK_USB
+  if(usbActive)return;
+#endif
   Serial.printf("SELECT %s %s %uCH\n",t.id,t.title,t.ch);
 }
 void request14(int l,int p){
@@ -107,12 +120,16 @@ void navAction14(int k){
 }
 void report10(){
   if(!Serial)return;
+#ifdef BTRACK_USB
+  if(discardUsb)return;
+  Usb17::advertise();
+#endif
   AudioNoInterrupts();
   uint32_t r=consumed,avail=published-r,lo=lowFrames,under=underruns,allocFail=poolErrors;
   RunMode state=runState;
   AudioInterrupts();
   Serial.printf("LIB tracks=%d playlists=%d skipped=%d id=%s list=%d item=%d auto=%d dirty=%d saveError=%d\n",ns,nl,skips,current14>=0?songs[current14].id:"-",list14+1,index14+1,auto14,changed14,writeError14);
-  Serial.printf("BT15B %s %s run=%lu bad=%lu repeat=%d frames=%lu/%lu buf=%lu min=%lu readMaxUs=%lu reads=%lu underrun=%lu poolFail=%lu cpu=%.2f peak=%.2f blocksMax=%u lcdMaxUs=%lu phones=%d%%\n",
+  Serial.printf(PLAYER_VERSION " %s %s run=%lu bad=%lu repeat=%d frames=%lu/%lu buf=%lu min=%lu readMaxUs=%lu reads=%lu underrun=%lu poolFail=%lu cpu=%.2f peak=%.2f blocksMax=%u lcdMaxUs=%lu phones=%d%%\n",
     names10[state],fault,(unsigned long)runs,(unsigned long)badRuns,int(repeat10),
     (unsigned long)r,(unsigned long)frames,(unsigned long)avail,(unsigned long)lo,
     (unsigned long)worstRead,(unsigned long)readCount,(unsigned long)under,(unsigned long)allocFail,
@@ -155,7 +172,6 @@ constexpr int SEL=10, RS=9, RST=6;
 const SPISettings lcd(24000000,MSBFIRST,SPI_MODE0);
 const uint16_t bg=0x0863,card=0x1926,white=0xF7DF,muted=0x94F5,
   mint=0x3F57,blue=0x453F,amber=0xFDC6,red=0xFB2B;
-static uint16_t screen[320][480];
 int leftEdge[320],rightEdge[320];
 
 void sendWord(uint16_t w){SPI.transfer(uint8_t(w>>8));SPI.transfer(uint8_t(w));}
@@ -585,7 +601,7 @@ void drawUI(){
     lastFlags=flags;lastState=state;
     rect(330,103,150,18,bg);label(338,105,names10[state],2,state==PLAYING?mint:amber);
     rect(142,178,180,21,bg);
-    const char *msg[]={"BT15B","SKIPPED","UNSAVED","CLIP","DROP","SAVE ERROR"};
+    const char *msg[]={PLAYER_VERSION,"SKIPPED","UNSAVED","CLIP","DROP","SAVE ERROR"};
     short14(148,182,state==FAILED?fault:msg[flags],14,2,state==FAILED||flags>=3?red:flags?amber:muted);
     for(int i=0;i<3;i++)rect(4+160*i,306,151,5,(i==0&&state==PLAYING)||(i==1&&state==PAUSED)?mint:card);
   }
@@ -603,11 +619,22 @@ void drawUI(){
   if(lastKnob!=knob){lastKnob=knob;rect(326,179,154,20,bg);snprintf(b,sizeof b,"PHONES %3d%%",knob);label(330,182,b,2,white);}
 }
 #include "Controls15.h"
+#ifdef BTRACK_USB
+#include "UsbMode.h"
+#endif
 void setup(){
   Serial.begin(115200);
   analogReadResolution(12);analogReadAveraging(16);
   AudioMemory(96);phonesL.gain(0);phonesR.gain(0);
   delay(1500);
+#ifdef BTRACK_USB
+  Serial.setTimeout(1000);
+  Usb17::initCRC();
+  codecReady=codec.enable();
+  if(codecReady){delay(200);codec.volume(0.2f);}
+  sdReady=SD.begin(BUILTIN_SDCARD);
+  Usb17::reload();
+#else
   if(!codec.enable())fault="CODEC";
   else{
     delay(200);codec.volume(0.2f);
@@ -620,6 +647,7 @@ void setup(){
     else {hardwareOK=false;fault="NO TRACKS";}
   }
   if(!hardwareOK)runState=FAILED;
+#endif
   lcdInit();drawBase();readKnob();drawUI();
   for(int i=0;i<640;i++)flushRow();
   maxTx=0;
@@ -649,15 +677,31 @@ void loop(){
     pending=NONE11;
   }
   if(changed14&&!writeError14&&runState!=PLAYING&&millis()-lastEdit14>1200)save14();
+#ifdef BTRACK_USB
+  if(waitRelease)Usb17::releasePanel();
+  else
+#endif
   if(hardwareOK)Panel15::poll();
   if(potTick>=5){potTick=0;readKnob();}
+#ifdef BTRACK_USB
+  if(!waitRelease)
+#endif
   if(touchTick>=12){touchTick=0;if(diagMode<5)readPanel();}
   if(uiTick>=(mixPage?35:65)){uiTick=0;drawUI();}
   if(statsTick>=1000){statsTick=0;report10();}
+#ifdef BTRACK_USB
+  if(discardUsb){
+    Serial.clear();
+    if(!Serial)discardUsb=false;
+  }else
+#endif
   if(Serial.available()){
     int key=Serial.read();
     if((key>='0'&&key<='6')||key=='m'||key=='u')commandDiag(key);
     else switch(key){
+#ifdef BTRACK_USB
+      case 'U':Usb17::run();break;
+#endif
       case 'v':
         for(int i=0;i<7;i++)Serial.printf("BUS %d dB=%d off=%d mute=%d\n",i+1,db13(atten[i]),atten[i]==144,mutedOut[i]);
         break;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Добавить на карту песню или плейлист из экспорта BTrack Studio через BT17B."""
+"""Добавить на карту песню или плейлист из экспорта BTrack Studio через BT17B или плеер BT17C."""
 import argparse
 from dataclasses import dataclass
 import glob
@@ -11,6 +11,7 @@ import re
 import struct
 import sys
 import termios
+import time
 import zlib
 
 import bt17a
@@ -141,9 +142,32 @@ def send_file(port, source, size, expected, reply):
             diff is None and sent == got == expected, f"Сверка не прошла, смещение {diff}, {checked}")
 
 
+def handshake(port):
+    """До точного опознания платы не отправляем ни одного байта."""
+    deadline = time.monotonic() + 5
+    requested = False
+    while True:
+        # Строка статистики плеера длиннее 128 байт. Ограничения на
+        # заголовки двоичного протокола остаются прежними.
+        reply = port.line(deadline - time.monotonic(), 512, "utf-8")
+        if reply == "BT17B/1":
+            return reply
+        if reply == "BT17C/1 READY":
+            if not requested:
+                port.send(b"U")
+                requested = True
+            continue
+        if reply.startswith("BT17C/1 "):
+            raise ValueError("Плеер занят или карта недоступна. Нажмите STOP, проверьте "
+                             f"сохранение микса и microSD. Ответ — {reply}")
+        if reply.startswith(("LIB ", "BT17C ", "MIX ", "TOUCH ", "DIAG ", "SELECT ",
+                             "SKIP ", "ENC ")):
+            continue
+        raise ValueError(f"Нужна BT17B/1 или BT17C/1, плата ответила {reply!r}. Запись отменена")
+
+
 def upload(port, items):
-    hello = port.line(5)
-    require(hello == "BT17B/1", f"Нужна BT17B/1, плата ответила {hello!r}. Запись отменена")
+    hello = handshake(port)
     card = ask(port, "OPEN")
     if card == hello:
         card = port.line(120)

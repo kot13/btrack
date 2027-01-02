@@ -1,13 +1,15 @@
 #pragma once
-static SdFs card;
 static char path[96];
 static constexpr uint32_t limitBytes = 1024u * 1024 * 1024;
 static constexpr uint32_t blockBytes = 64 * 1024;
+#ifndef BTRACK_USB
+static SdFs card;
 alignas(32) static uint8_t batch[4 * blockBytes];
 #ifdef __IMXRT1062__
 DMAMEM
 #endif
 static uint8_t ahead[sizeof(batch) + 32];  // группа, заголовок и таблица CRC
+#endif
 static uint32_t crcTable[4][256];
 
 static void initCRC() {
@@ -29,10 +31,10 @@ static void initCRC() {
 #include "Format.h"
 
 static char input[120];
-static bool line() {
+static bool line(uint32_t timeout = 300000) {
   size_t n = 0;
   uint32_t start = millis();
-  while (Serial && millis() - start < 300000) {
+  while (Serial && millis() - start < timeout) {
     int c = Serial.read();
     if (c < 0) continue;
     if (c == '\n') {
@@ -370,7 +372,9 @@ static const char *publish(unsigned index, char **args) {
 static const char *session() {
   countPlan = newTracks = 0;
   hasPlaylist = false;
+#ifndef BTRACK_USB
   if (!card.begin(SdioConfig(FIFO_SDIO))) return "SD_INIT";
+#endif
   if (!isFolder(library) || !isFolder(playlists)) return "CARD_LAYOUT";
   if (!recover()) return "RECOVERY";
   if (!catalog.scan()) return "CATALOG";

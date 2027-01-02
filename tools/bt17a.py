@@ -64,15 +64,15 @@ class Port:
             self.buffer.extend(data)
             return
 
-    def line(self, timeout=15):
+    def line(self, timeout=15, limit=128, encoding="ascii"):
         deadline = time.monotonic() + timeout
-        while b"\n" not in self.buffer and len(self.buffer) < 128:
+        while b"\n" not in self.buffer and len(self.buffer) < limit:
             self.receive(deadline)
         end = self.buffer.find(b"\n")
-        if not 0 <= end < 128:
+        if not 0 <= end < limit:
             raise ValueError("неверный заголовок USB")
         try:
-            line = self.buffer[:end].decode("ascii")
+            line = self.buffer[:end].decode(encoding)
         except UnicodeDecodeError as error:
             raise ValueError("двоичные данные вместо заголовка") from error
         del self.buffer[:end + 1]

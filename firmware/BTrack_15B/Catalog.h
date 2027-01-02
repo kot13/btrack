@@ -123,13 +123,13 @@ static bool playlist14(File &f){
   if(!l.count)return false;
   ++nl;return true;
 }
-static void scan14(){
+static void scan14(bool reportSkips=true){
   File dir=SD.open("/BTRACK/library");
   if(dir)for(;;){
     File child=dir.openNextFile();if(!child)break;
     if(child.isDirectory()&&child.name()[0]!='.'){
       char id[12];snprintf(id,sizeof id,"%s",child.name());child.close();
-      if(!song14(id)){skips++;Serial.printf("SKIP TRACK %s\n",id);}
+      if(!song14(id)){skips++;if(reportSkips)Serial.printf("SKIP TRACK %s\n",id);}
     }
   }
   dir.close();frames=0;
@@ -141,7 +141,7 @@ static void scan14(){
     File f=dir.openNextFile();if(!f)break;
     const char *name=f.name();const char *ext=strrchr(name,'.');
     if(*name!='.'&&!f.isDirectory()&&ext&&!strcasecmp(ext,".json")&&!playlist14(f)){
-      skips++;Serial.printf("SKIP LIST %s\n",name);
+      skips++;if(reportSkips)Serial.printf("SKIP LIST %s\n",name);
     }
   }
   dir.close();

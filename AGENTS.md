@@ -21,13 +21,14 @@ BTrack — автономный многоканальный плеер для �
 
 ## Проверки из корня проекта
 
-Ниже приведены команды для BT15B. При смене основной версии обнови пути и проверь их в чистой копии. Для Arduino CLI нужен пакет Teensy 1.61.0. Для проверки панели достаточно C++17.
+Ниже приведены команды для BT17C/1. Плеер BT15B оставлен для отката. При смене основной версии обнови пути и проверь их в чистой копии. Для Arduino CLI нужен пакет Teensy 1.61.0. Для проверки панели достаточно C++17.
 
 ```sh
-arduino-cli compile --fqbn teensy:avr:teensy41 firmware/BTrack_15B
+arduino-cli compile --fqbn teensy:avr:teensy41 firmware/BTrack_17C
 mkdir -p build
-c++ -std=c++17 -Ifirmware/BTrack_15B tests/controls.cpp -o build/controls
+c++ -std=c++17 -Ifirmware/BTrack_17C tests/controls.cpp -o build/controls
 ./build/controls
+python3 tests/bt17c/test_combined.py -v
 ```
 
 При изменениях каталога, маршрутов или инструментов проверь тестовую карту в новой временной папке. Ожидается пять треков и два плейлиста.
