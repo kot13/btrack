@@ -11,6 +11,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef BT17B_TEST
+#include <dirent.h>
+#include <string>
+#endif
+
 using std::min;
 constexpr int FIFO_SDIO = 1;
 using SdioConfig = int;
@@ -21,11 +26,43 @@ struct SdFs {
   uint32_t freeClusterCount() { return getenv("FULL") ? 0 : clusterCount(); }
   uint32_t clusterCount() { return 1 << 20; }
   uint32_t bytesPerCluster() { return 4096; }
+#ifdef BT17B_TEST
+  bool mkdir(const char *p, bool) { return ::mkdir(p + 1, 0700) == 0; }
+  bool rmdir(const char *p) { return ::rmdir(p + 1) == 0; }
+  bool rename(const char *a, const char *b) {
+    if (getenv("FAIL_RECEIPT") && strstr(b, ".ok")) return false;
+    return !exists(b) && ::rename(a + 1, b + 1) == 0;
+  }
+#endif
   bool remove(const char *p) { return unlink(p + 1) == 0; }
 };
 
 struct FsFile {
   int fd = -1;
+#ifdef BT17B_TEST
+  DIR *dir = nullptr;
+  std::string name;
+  bool isDir() {struct stat st{}; return !fstat(fd, &st) && S_ISDIR(st.st_mode);}
+  bool seekSet(uint32_t pos) { return lseek(fd, pos, SEEK_SET) == pos; }
+  uint8_t getError() {return 0;}
+  size_t getName(char *out, size_t n) {
+    if (name.size() >= n) return 0;
+    strcpy(out, name.c_str());
+    return name.size();
+  }
+  bool openNext(FsFile *parent, int flags = O_RDONLY) {
+    if (!parent->dir) parent->dir = fdopendir(dup(parent->fd));
+    if (!parent->dir) return false;
+    while (auto entry = readdir(parent->dir)) {
+      name = entry->d_name;
+      if (name == "." || name == "..") continue;
+      fd = openat(parent->fd, name.c_str(), flags);
+      return fd >= 0;
+    }
+    return false;
+  }
+  ~FsFile() { if (fd >= 0) close(); }
+#endif
   bool open(const char *p, int flags) {
     fd = ::open(p + 1, flags, 0600);
     return fd >= 0;
@@ -34,7 +71,12 @@ struct FsFile {
   bool preAllocate(uint32_t size) {
     return !getenv("NO_EXTENT") && ftruncate(fd, size) == 0;
   }
-  bool close() { int rc = ::close(fd); fd = -1; return rc == 0; }
+  bool close() {
+#ifdef BT17B_TEST
+    if (dir) { closedir(dir); dir = nullptr; }
+#endif
+    int rc = ::close(fd); fd = -1; return rc == 0;
+  }
   bool sync() { return fsync(fd) == 0; }
   uint64_t fileSize() { struct stat st; fstat(fd, &st); return st.st_size; }
   int read(void *p, size_t n) { return ::read(fd, p, n); }
